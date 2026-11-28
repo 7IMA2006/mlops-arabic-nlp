@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from fastapi import FastAPI
-from pydantic import BaseModel
+import os,secrets
+from fastapi import FastAPI,Depends,Header,HTTPException
+from pydantic import BaseModel,Field
 
 from . import predict
 
@@ -9,14 +10,22 @@ app = FastAPI(title="mlops-arabic-nlp", version="0.1.0")
 
 
 class PredictRequest(BaseModel):
-    text: str
+    text: str=Field(min_length=1,max_length=4000)
+
+
+def authorize(x_api_key: str | None=Header(default=None)):
+    expected=os.environ.get('ENLP_API_KEY','')
+    if not expected:raise HTTPException(503,'Set ENLP_API_KEY before enabling predictions')
+    if not x_api_key or not secrets.compare_digest(x_api_key,expected):raise HTTPException(401,'Invalid API key')
 
 
 @app.get("/health")
 def health() -> dict:
+    try:predict.load_model()
+    except Exception:raise HTTPException(503,'Model unavailable')
     return {"status": "ok"}
 
 
-@app.post("/predict")
+@app.post("/predict",dependencies=[Depends(authorize)])
 def predict_dialect(req: PredictRequest) -> dict:
     return predict.predict(req.text)

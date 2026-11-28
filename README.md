@@ -99,3 +99,7 @@ A fixed-model experiment on 18,250 external Egyptian/MSA parallel pairs now uses
 Training now rejects missing/blank/oversized text, unknown labels, conflicting labels for normalized text, single-class inputs and fewer than two unique examples per class. Normalized duplicate text is collapsed before cross-validation, preventing identical records from inflating fold metrics. This is not near-duplicate/author/topic leakage detection. Dataset SHA-256, seed and effective feature/C settings are logged to MLflow.
 
 `build_pipeline(max_features, c)` previously accepted parameters but ignored them. It now applies and validates them. Defaults remain the earlier effective 4,000 word + 6,000 character features and C=2.0, so prior external experiment settings are unchanged. Regression tests check actual estimator parameters and malformed datasets. Sixteen local tests pass. Existing model-quality numbers remain development evidence, not business-domain validation or deployment approval.
+
+## Serving access and readiness update
+
+Set `ENLP_API_KEY` and send it as `X-API-Key` for prediction. No-key examples from earlier revisions now need that header. Health returns 503 if the model cannot load instead of claiming success without checking. Requests are bounded to 4000 characters; bind to loopback and read `SECURITY.md`. Joblib artifacts must be trusted, and model cache changes need a process restart. 19 local tests pass, including no-key rejection and unavailable-model readiness.

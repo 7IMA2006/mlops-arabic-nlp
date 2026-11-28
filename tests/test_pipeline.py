@@ -35,13 +35,14 @@ def test_predict_msa(trained):
     assert result["label"] == "msa"
 
 
-def test_serve(trained):
+def test_serve(trained,monkeypatch):
+    monkeypatch.setenv("ENLP_API_KEY","test-only")
     from fastapi.testclient import TestClient
 
     from egyptian_nlp import predict, serve
 
     predict._MODEL = None
-    client = TestClient(serve.app)
+    client = TestClient(serve.app,headers={"X-API-Key":"test-only"})
     assert client.get("/health").json()["status"] == "ok"
     r = client.post("/predict", json={"text": "عايز اروح البيت دلوقتي"})
     assert r.status_code == 200
