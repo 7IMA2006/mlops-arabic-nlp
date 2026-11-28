@@ -1,12 +1,26 @@
 from __future__ import annotations
 
-import os,secrets
+import os,secrets,time
 from fastapi import FastAPI,Depends,Header,HTTPException
 from pydantic import BaseModel,Field,field_validator
+from fastapi.responses import PlainTextResponse
+from .metrics import Metrics
 
 from . import predict
 
 app = FastAPI(title="mlops-arabic-nlp", version="0.1.0")
+metrics=Metrics()
+
+
+@app.middleware('http')
+async def observe_http(request,call_next):
+    started=time.monotonic();status=500
+    try:
+        response=await call_next(request);status=response.status_code
+        return response
+    finally:
+        metrics.observe(request.url.path,status,time.monotonic()-started)
+
 
 
 class PredictRequest(BaseModel):
@@ -38,3 +52,8 @@ def predict_dialect(req: PredictRequest) -> dict:
     try:return predict.predict(req.text)
     except predict.InvalidText:raise HTTPException(422,'Invalid text')
     except predict.ModelUnavailable:raise HTTPException(503,'Model unavailable')
+
+
+@app.get('/metrics',dependencies=[Depends(authorize)],response_class=PlainTextResponse)
+def operational_metrics():
+    return metrics.render()
