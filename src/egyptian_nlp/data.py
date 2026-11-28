@@ -26,3 +26,12 @@ def load_dataset(path=None) -> pd.DataFrame:
     if set(counts.index)!={'egyptian','msa'} or counts.min()<2:
         raise ValueError('at least two unique texts per class are required')
     return df
+
+
+def load_current_batch(path):
+    """Unlabeled monitor inputs use the same text validity as training."""
+    df=pd.read_csv(path)
+    if 'text' not in df.columns or df.empty:raise ValueError('nonempty text column required')
+    if not df.text.map(lambda x:isinstance(x,str) and 0<len(x)<=10000 and bool(normalize_key(x))).all():
+        raise ValueError('current text must contain 1..10000 characters and nonblank normalized content')
+    return df[['text']].copy()

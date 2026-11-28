@@ -4,7 +4,7 @@ from pathlib import Path
 import pandas as pd
 from evidently import Report
 from evidently.presets import DataDriftPreset
-from egyptian_nlp.data import load_dataset
+from egyptian_nlp.data import load_dataset,load_current_batch
 
 def features(frame):
     text=frame['text'].astype(str)
@@ -12,7 +12,7 @@ def features(frame):
 
 def build_report(current_path, output='reports/drift.html'):
     reference=features(load_dataset())
-    current=features(pd.read_csv(current_path))
+    current=features(load_current_batch(current_path))
     report=Report([DataDriftPreset()])
     result=report.run(reference_data=reference,current_data=current)
     Path(output).parent.mkdir(parents=True,exist_ok=True)
