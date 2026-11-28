@@ -8,6 +8,7 @@ from egyptian_nlp import config, data, train
 def trained(tmp_path_factory):
     config.MODEL_DIR = tmp_path_factory.mktemp("models")
     config.MLFLOW_TRACKING_URI = f"sqlite:///{tmp_path_factory.mktemp('mlruns')}/mlflow.db"
+    (config.MODEL_DIR / "model.joblib").write_bytes(b"existing-serving-model")
     return train.train()
 
 
@@ -47,3 +48,11 @@ def test_serve(trained,monkeypatch):
     r = client.post("/predict", json={"text": "عايز اروح البيت دلوقتي"})
     assert r.status_code == 200
     assert r.json()["label"] in {"egyptian", "msa"}
+
+
+def test_training_does_not_overwrite_serving_model(trained):
+    from pathlib import Path
+    candidate=Path(trained['model_path'])
+    assert candidate.parent.parent.name=='candidates'
+    assert (candidate.parents[2]/'model.joblib').read_bytes()==b'existing-serving-model'
+    assert (candidate.parent/'manifest.json').is_file()

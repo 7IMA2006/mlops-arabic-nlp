@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import math
+import json
 from pathlib import Path
 
 import joblib
@@ -54,9 +55,18 @@ def train(dataset_path=None) -> dict:
         mlflow.log_metric("cv_f1_egyptian", f1)
 
         pipe.fit(df["text"], df["label"])
-        config.MODEL_DIR.mkdir(parents=True, exist_ok=True)
-        model_path = config.MODEL_DIR / "model.joblib"
+        # Training never replaces the model read by serving.
+        run_id=mlflow.active_run().info.run_id
+        candidate_dir=config.MODEL_DIR / "candidates" / run_id
+        candidate_dir.mkdir(parents=True,exist_ok=False)
+        model_path=candidate_dir / "model.joblib"
         joblib.dump(pipe, model_path)
+        manifest={"schema":1,"run_id":run_id,
+                  "sha256":hashlib.sha256(model_path.read_bytes()).hexdigest(),
+                  "dataset_sha256":hashlib.sha256(Path(dataset_path or config.SEED_DATA).read_bytes()).hexdigest(),
+                  "labels":[str(x) for x in pipe.classes_],
+                  "cv_accuracy":float(acc),"cv_f1_egyptian":float(f1)}
+        (candidate_dir / "manifest.json").write_text(json.dumps(manifest,indent=2))
         mlflow.log_artifact(str(model_path))
         mlflow.sklearn.log_model(pipe, artifact_path="sklearn-model", registered_model_name="egyptian-dialect-classifier")
 

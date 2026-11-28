@@ -27,7 +27,7 @@ data/seed/train.csv  (committed seed: 100 labelled sentences)
   MLflow tracking          params, metrics, model artifact per run
         |                  (sqlite backend, `mlflow ui` to browse)
         v
-  models/model.joblib
+  models/candidates/<run_id>/model.joblib
         |
         +--> FastAPI serving (/predict, /health)
         |
@@ -49,7 +49,7 @@ data/seed/train.csv  (committed seed: 100 labelled sentences)
 
 ```bash
 make setup
-make train    # trains, logs to MLflow, saves models/model.joblib
+make train    # trains, logs to MLflow, saves models/candidates/<run_id>/model.joblib
 make serve    # API on http://localhost:8000 (docs at /docs)
 mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse runs
 ```
@@ -73,7 +73,7 @@ Computes PSI between the training distribution and a new batch of texts:
 ## Roadmap
 
 - [ ] Train on QADI dataset (540k dialect tweets) behind the same pipeline
-- [ ] Model registry promotion flow (staging -> production)
+- [x] Explicit offline candidate promotion, with checksum and atomic local replacement
 - [ ] Evidently HTML drift reports
 - [ ] Retraining GitHub Action on a schedule with data validation gate
 - [ ] ONNX export for faster inference
@@ -103,3 +103,17 @@ Training now rejects missing/blank/oversized text, unknown labels, conflicting l
 ## Serving access and readiness update
 
 Set `ENLP_API_KEY` and send it as `X-API-Key` for prediction. No-key examples from earlier revisions now need that header. Health returns 503 if the model cannot load instead of claiming success without checking. Requests are bounded to 4000 characters; bind to loopback and read `SECURITY.md`. Joblib artifacts must be trusted, and model cache changes need a process restart. 19 local tests pass, including no-key rejection and unavailable-model readiness.
+
+## Candidate isolation and explicit local promotion
+
+Training previously wrote the same local `models/model.joblib` that a restarted API reads. Registry registration was not promotion, but this file path could still silently change the next startup model. Training now writes `models/candidates/<MLflow-run-id>/model.joblib` and a checksum/data/metrics manifest. It never replaces the serving file. A new checkout therefore has no ready serving model until an operator approves a candidate and promotes it:
+
+```bash
+make train
+# Review independent evaluation, license scope and the candidate manifest first.
+# Stop the API, then use the exact candidate directory printed by training:
+PYTHONPATH=src python -m egyptian_nlp.promote models/candidates/EXACT_RUN_ID
+make serve
+```
+
+Promotion validates manifest checksum, labels and basic model interface, then publishes the exact checked bytes using a same-filesystem temporary file and atomic replacement. Failed replacement preserves the old serving file; candidates remain for manual rollback using the same command. Restart is mandatory because serving caches the loaded model. This is local operator-controlled publication, not a registry staging workflow or proof of model quality. No automatic score threshold grants approval. `joblib` can execute code when loaded: only promote files you trust, never arbitrary downloaded models. Hashes detect accidental mismatch, not a malicious model plus matching manifest. Atomic replacement does not claim power-loss durability, concurrent-operator coordination or distributed rollout. The API is unavailable until the first explicit promotion, by design.
