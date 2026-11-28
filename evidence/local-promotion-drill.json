@@ -1,0 +1,18 @@
+{
+  "scope": "actual seed training and explicit local promotion smoke, not independent evaluation",
+  "before_training_health": 503,
+  "after_candidate_training_health": 503,
+  "after_explicit_promotion_health": 200,
+  "candidate_sha256": "85c5a30fad1d4a0bbc04b5705976b47902095c15b85b32f84b3ce488d1f01e43",
+  "cv_accuracy": 0.81,
+  "cv_f1_egyptian": 0.8118811881188119,
+  "smoke_prediction": {
+    "label": "egyptian",
+    "confidence": 0.7146,
+    "probabilities": {
+      "egyptian": 0.7146,
+      "msa": 0.2854
+    }
+  },
+  "limits": "Seed corpus, trusted local joblib, cache reset simulates process restart; no production service changed."
+}
