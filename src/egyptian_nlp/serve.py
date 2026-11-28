@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import os,secrets
 from fastapi import FastAPI,Depends,Header,HTTPException
-from pydantic import BaseModel,Field
+from pydantic import BaseModel,Field,field_validator
 
 from . import predict
 
@@ -11,6 +11,13 @@ app = FastAPI(title="mlops-arabic-nlp", version="0.1.0")
 
 class PredictRequest(BaseModel):
     text: str=Field(min_length=1,max_length=4000)
+
+    @field_validator('text')
+    @classmethod
+    def not_blank(cls,value):
+        from .data import normalize_key
+        if not normalize_key(value):raise ValueError('Text must have nonblank normalized content')
+        return value
 
 
 def authorize(x_api_key: str | None=Header(default=None)):
@@ -28,4 +35,6 @@ def health() -> dict:
 
 @app.post("/predict",dependencies=[Depends(authorize)])
 def predict_dialect(req: PredictRequest) -> dict:
-    return predict.predict(req.text)
+    try:return predict.predict(req.text)
+    except predict.InvalidText:raise HTTPException(422,'Invalid text')
+    except predict.ModelUnavailable:raise HTTPException(503,'Model unavailable')

@@ -1,26 +1,61 @@
 from __future__ import annotations
 
+import hashlib
+import io
+import math
+import threading
 import joblib
-
 from . import config
+from .data import normalize_key
 
 _MODEL = None
+_MODEL_SHA256 = None
+_LOAD_LOCK = threading.Lock()
+
+
+class ModelUnavailable(RuntimeError):
+    pass
+
+
+class InvalidText(ValueError):
+    pass
 
 
 def load_model():
-    global _MODEL
-    if _MODEL is None:
-        _MODEL = joblib.load(config.MODEL_DIR / "model.joblib")
+    global _MODEL, _MODEL_SHA256
+    with _LOAD_LOCK:
+        if _MODEL is None:
+            try:
+                # Exact loaded bytes identify this process's cached model, even
+                # when an operator replaces the serving file later.
+                raw=(config.MODEL_DIR / 'model.joblib').read_bytes()
+                candidate=joblib.load(io.BytesIO(raw))
+                if sorted(str(x) for x in candidate.classes_)!=['egyptian','msa'] or not callable(getattr(candidate,'predict_proba',None)):
+                    raise ValueError('Model interface/labels mismatch')
+            except Exception as exc:
+                raise ModelUnavailable('Model unavailable') from exc
+            _MODEL_SHA256=hashlib.sha256(raw).hexdigest()
+            _MODEL=candidate
     return _MODEL
 
 
 def predict(text: str) -> dict:
-    model = load_model()
-    proba = model.predict_proba([text])[0]
-    labels = list(model.classes_)
-    best = int(proba.argmax())
+    if not isinstance(text,str) or not 0<len(text)<=4000 or not normalize_key(text):
+        raise InvalidText('text must contain 1..4000 characters and nonblank normalized content')
+    model=load_model()
+    try:
+        rows=model.predict_proba([text])
+        if len(rows)!=1:raise ValueError('Expected one probability row')
+        proba=[float(x) for x in rows[0]]
+        labels=[str(x) for x in model.classes_]
+        if len(proba)!=2 or set(labels)!={'egyptian','msa'} or any(not math.isfinite(x) or not 0<=x<=1 for x in proba) or not math.isclose(sum(proba),1,abs_tol=1e-6):
+            raise ValueError('Invalid class probabilities')
+    except Exception as exc:
+        raise ModelUnavailable('Model prediction unavailable') from exc
+    best=max(range(len(proba)),key=proba.__getitem__)
     return {
-        "label": labels[best],
-        "confidence": round(float(proba[best]), 4),
-        "probabilities": {labels[i]: round(float(p), 4) for i, p in enumerate(proba)},
+        'label':labels[best],
+        'confidence':round(proba[best],4),
+        'probabilities':{labels[i]:round(p,4) for i,p in enumerate(proba)},
+        'model_sha256':_MODEL_SHA256,
     }
