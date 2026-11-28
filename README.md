@@ -81,3 +81,11 @@ Computes PSI between the training distribution and a new batch of texts:
 ## License
 
 MIT - see [LICENSE](LICENSE).
+
+## Registry, monitoring and retraining
+
+Training now registers a version under `egyptian-dialect-classifier` in the local MLflow registry. Candidate registration does not promote it to production. Run `PYTHONPATH=src python scripts/evidently_report.py --current data/seed/train.csv` for an actual Evidently HTML/JSON report over character count, word count and question-mark frequency. These proxy features do not measure model accuracy or semantic drift. The PSI monitor is separate.
+
+The manually triggered `Retrain candidate` GitHub Action trains, registers, runs quality tests and exports candidate artifacts and monitoring reports. It does not deploy a model automatically. The same commands were run locally; the manual hosted retraining workflow has not been triggered.
+
+Data limitation: the committed dataset remains 100 authored seed examples. The 0.81 cross-validation result is a development result on that seed set, after model selection, not an unbiased held-out production score. Larger external corpora require checking provenance, licensing, duplicate groups and split leakage before integration. No external benchmark claim is made.

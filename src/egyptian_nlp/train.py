@@ -49,7 +49,7 @@ def train(dataset_path=None) -> dict:
         model_path = config.MODEL_DIR / "model.joblib"
         joblib.dump(pipe, model_path)
         mlflow.log_artifact(str(model_path))
-        mlflow.sklearn.log_model(pipe, artifact_path="sklearn-model")
+        mlflow.sklearn.log_model(pipe, artifact_path="sklearn-model", registered_model_name="egyptian-dialect-classifier")
 
     print(f"cv_accuracy={acc:.3f} cv_f1={f1:.3f} -> {model_path}")
     return {"cv_accuracy": acc, "cv_f1_egyptian": f1, "model_path": str(model_path)}

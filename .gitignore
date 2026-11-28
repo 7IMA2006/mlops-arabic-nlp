@@ -6,3 +6,4 @@ mlartifacts/
 models/
 .pytest_cache/
 mlflow.db
+reports/

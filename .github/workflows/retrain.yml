@@ -1,0 +1,27 @@
+name: Retrain candidate
+on:
+  workflow_dispatch:
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Train and register candidate, no automatic deployment
+        run: PYTHONPATH=src python -m egyptian_nlp.train
+      - name: Quality gates
+        run: PYTHONPATH=src pytest tests/ -q
+      - name: Drift report on reference batch
+        run: PYTHONPATH=src python scripts/evidently_report.py --current data/seed/train.csv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: candidate-and-reports
+          path: |
+            models/
+            reports/
+            mlflow.db
+            mlruns/
