@@ -93,3 +93,9 @@ Data limitation: the committed dataset remains 100 authored seed examples. The 0
 ## External held-out experiment, not a promoted model
 
 A fixed-model experiment on 18,250 external Egyptian/MSA parallel pairs now uses connected-pair grouping, normalized deduplication, ambiguous-label removal and separate train/dev/test splits. It measured test macro F1 **0.95859** on 2,704 held-out sentences. This is one translation corpus, not cross-domain validation, and may measure translation style. Publisher licenses are declared MIT/upstream Apache-2.0, but original collection and translation authorship remain unverified. No source sentences are redistributed, no model was promoted, and no commercial rights clearance is claimed. Read `docs/EXTERNAL_EVALUATION.md` before citing the number. The 100-row seed result remains a different experiment.
+
+## Training input contract and reproducibility
+
+Training now rejects missing/blank/oversized text, unknown labels, conflicting labels for normalized text, single-class inputs and fewer than two unique examples per class. Normalized duplicate text is collapsed before cross-validation, preventing identical records from inflating fold metrics. This is not near-duplicate/author/topic leakage detection. Dataset SHA-256, seed and effective feature/C settings are logged to MLflow.
+
+`build_pipeline(max_features, c)` previously accepted parameters but ignored them. It now applies and validates them. Defaults remain the earlier effective 4,000 word + 6,000 character features and C=2.0, so prior external experiment settings are unchanged. Regression tests check actual estimator parameters and malformed datasets. Sixteen local tests pass. Existing model-quality numbers remain development evidence, not business-domain validation or deployment approval.

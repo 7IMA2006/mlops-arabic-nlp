@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import math
+from pathlib import Path
 
 import joblib
 import mlflow
@@ -14,14 +17,16 @@ from sklearn.pipeline import FeatureUnion, Pipeline
 from . import config, data
 
 
-def build_pipeline(max_features: int = 5000, c: float = 1.0) -> Pipeline:
+def build_pipeline(max_features: int = 10000, c: float = 2.0) -> Pipeline:
+    if type(max_features) is not int or max_features<10:raise ValueError('max_features must be integer >=10')
+    if not isinstance(c,(int,float)) or not math.isfinite(c) or c<=0:raise ValueError('c must be finite and positive')
     features = FeatureUnion(
         [
-            ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=4000)),
-            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), max_features=6000)),
+            ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=int(max_features*.4))),
+            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), max_features=max_features-int(max_features*.4))),
         ]
     )
-    return Pipeline([("features", features), ("clf", LogisticRegression(C=2.0, max_iter=1000))])
+    return Pipeline([("features", features), ("clf", LogisticRegression(C=c, max_iter=1000))])
 
 
 def train(dataset_path=None) -> dict:
@@ -34,6 +39,10 @@ def train(dataset_path=None) -> dict:
     with mlflow.start_run(run_name="tfidf-logreg"):
         mlflow.log_param("dataset", str(dataset_path or config.SEED_DATA))
         mlflow.log_param("rows", len(df))
+        mlflow.log_param("dataset_sha256",hashlib.sha256(Path(dataset_path or config.SEED_DATA).read_bytes()).hexdigest())
+        mlflow.log_param("seed",42)
+        mlflow.log_param("C",2.0)
+        mlflow.log_param("features_total",10000)
         mlflow.log_param("vectorizer", "word(1,2) + char_wb(3,5)")
 
         n_splits = min(5, df["label"].value_counts().min())
