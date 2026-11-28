@@ -89,3 +89,7 @@ Training now registers a version under `egyptian-dialect-classifier` in the loca
 The manually triggered `Retrain candidate` GitHub Action trains, registers, runs quality tests and exports candidate artifacts and monitoring reports. It does not deploy a model automatically. The same commands were run locally; the manual hosted retraining workflow has not been triggered.
 
 Data limitation: the committed dataset remains 100 authored seed examples. The 0.81 cross-validation result is a development result on that seed set, after model selection, not an unbiased held-out production score. Larger external corpora require checking provenance, licensing, duplicate groups and split leakage before integration. No external benchmark claim is made.
+
+## External held-out experiment, not a promoted model
+
+A fixed-model experiment on 18,250 external Egyptian/MSA parallel pairs now uses connected-pair grouping, normalized deduplication, ambiguous-label removal and separate train/dev/test splits. It measured test macro F1 **0.95859** on 2,704 held-out sentences. This is one translation corpus, not cross-domain validation, and may measure translation style. Publisher licenses are declared MIT/upstream Apache-2.0, but original collection and translation authorship remain unverified. No source sentences are redistributed, no model was promoted, and no commercial rights clearance is claimed. Read `docs/EXTERNAL_EVALUATION.md` before citing the number. The 100-row seed result remains a different experiment.

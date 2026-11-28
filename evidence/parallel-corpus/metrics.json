@@ -1,0 +1,69 @@
+{
+  "source_sha256": "979133527b16a953750579d1abe1ac2db7a58bdf2a543c44c1c6721072981f55",
+  "seed": 42,
+  "cross_label_or_empty_rows_removed": 2475,
+  "splits": {
+    "train": {
+      "rows": 21994,
+      "labels": {
+        "msa": 11915,
+        "egyptian": 10079
+      },
+      "groups": 9781
+    },
+    "dev": {
+      "rows": 2701,
+      "labels": {
+        "msa": 1467,
+        "egyptian": 1234
+      },
+      "groups": 1223
+    },
+    "test": {
+      "rows": 2704,
+      "labels": {
+        "msa": 1474,
+        "egyptian": 1230
+      },
+      "groups": 1223
+    }
+  },
+  "metrics": {
+    "dev": {
+      "accuracy": 0.9611255090707146,
+      "macro_f1": 0.9608415656414822,
+      "confusion_labels": [
+        "egyptian",
+        "msa"
+      ],
+      "confusion_matrix": [
+        [
+          1183,
+          51
+        ],
+        [
+          54,
+          1413
+        ]
+      ]
+    },
+    "test": {
+      "accuracy": 0.9589497041420119,
+      "macro_f1": 0.9585871584924514,
+      "confusion_labels": [
+        "egyptian",
+        "msa"
+      ],
+      "confusion_matrix": [
+        [
+          1170,
+          60
+        ],
+        [
+          51,
+          1423
+        ]
+      ]
+    }
+  }
+}
