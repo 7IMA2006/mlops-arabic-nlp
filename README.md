@@ -1,0 +1,83 @@
+# MLOps Arabic NLP
+
+An end-to-end, open-source **MLOps system**: an Egyptian Arabic dialect classifier with tracked training, an API, and a drift monitor. Everything runs locally with free tools.
+
+Built as a hands-on ML engineering portfolio project by [Ebrahim Fathy](https://github.com/7IMA2006).
+
+## What it does
+
+Classifies Arabic text as **Egyptian dialect** or **Modern Standard Arabic**:
+
+```bash
+curl -X POST localhost:8000/predict \
+  -H 'content-type: application/json' \
+  -d '{"text": "ازيك يا معلم عامل ايه"}'
+# {"label":"egyptian","confidence":0.76,"probabilities":{"egyptian":0.76,"msa":0.24}}
+```
+
+## Architecture
+
+```
+data/seed/train.csv  (committed seed: 100 labelled sentences)
+        |
+        v
+  training pipeline        TF-IDF (word 1-2 + char 3-5) + LogisticRegression
+        |                  5-fold stratified CV
+        v
+  MLflow tracking          params, metrics, model artifact per run
+        |                  (sqlite backend, `mlflow ui` to browse)
+        v
+  models/model.joblib
+        |
+        +--> FastAPI serving (/predict, /health)
+        |
+        +--> drift monitor (PSI on char n-gram distributions)
+```
+
+## Stack (100% free)
+
+| Piece | Tool |
+| --- | --- |
+| Model | scikit-learn (TF-IDF + LogisticRegression) |
+| Experiment tracking | MLflow (local sqlite backend) |
+| Serving | FastAPI + Uvicorn |
+| Drift monitoring | PSI over character n-gram frequencies |
+| CI/CD | GitHub Actions (train -> test -> upload MLflow runs) |
+| Packaging | Docker |
+
+## Quickstart
+
+```bash
+make setup
+make train    # trains, logs to MLflow, saves models/model.joblib
+make serve    # API on http://localhost:8000 (docs at /docs)
+mlflow ui --backend-store-uri sqlite:///mlflow.db   # browse runs
+```
+
+## Current metrics (seed dataset)
+
+- 5-fold CV accuracy: **0.81**, F1 (egyptian): **0.81**
+- The seed set is 100 hand-written labelled sentences for pipeline development.
+  For production accuracy, plug in a real corpus (e.g. QADI, ArSarcasm) via
+  `python -m egyptian_nlp.train --dataset your_data.csv` - the pipeline is unchanged.
+
+## Drift monitoring
+
+```bash
+make monitor CSV=new_batch.csv
+```
+
+Computes PSI between the training distribution and a new batch of texts:
+`stable` (<0.1), `watch` (0.1-0.25), `drift` (>0.25, exits non-zero for CI gates).
+
+## Roadmap
+
+- [ ] Train on QADI dataset (540k dialect tweets) behind the same pipeline
+- [ ] Model registry promotion flow (staging -> production)
+- [ ] Evidently HTML drift reports
+- [ ] Retraining GitHub Action on a schedule with data validation gate
+- [ ] ONNX export for faster inference
+
+## License
+
+MIT - see [LICENSE](LICENSE).

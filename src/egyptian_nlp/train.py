@@ -1,0 +1,62 @@
+"""Train the dialect classifier with full MLflow tracking."""
+from __future__ import annotations
+
+import argparse
+
+import joblib
+import mlflow
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score
+from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.pipeline import FeatureUnion, Pipeline
+
+from . import config, data
+
+
+def build_pipeline(max_features: int = 5000, c: float = 1.0) -> Pipeline:
+    features = FeatureUnion(
+        [
+            ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=4000)),
+            ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=(3, 5), max_features=6000)),
+        ]
+    )
+    return Pipeline([("features", features), ("clf", LogisticRegression(C=2.0, max_iter=1000))])
+
+
+def train(dataset_path=None) -> dict:
+    df = data.load_dataset(dataset_path)
+    pipe = build_pipeline()
+
+    mlflow.set_tracking_uri(config.MLFLOW_TRACKING_URI)
+    mlflow.set_experiment(config.EXPERIMENT)
+
+    with mlflow.start_run(run_name="tfidf-logreg"):
+        mlflow.log_param("dataset", str(dataset_path or config.SEED_DATA))
+        mlflow.log_param("rows", len(df))
+        mlflow.log_param("vectorizer", "word(1,2) + char_wb(3,5)")
+
+        n_splits = min(5, df["label"].value_counts().min())
+        cv = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)
+        preds = cross_val_predict(pipe, df["text"], df["label"], cv=cv)
+        acc = accuracy_score(df["label"], preds)
+        f1 = f1_score(df["label"], preds, pos_label="egyptian")
+        mlflow.log_metric("cv_accuracy", acc)
+        mlflow.log_metric("cv_f1_egyptian", f1)
+
+        pipe.fit(df["text"], df["label"])
+        config.MODEL_DIR.mkdir(parents=True, exist_ok=True)
+        model_path = config.MODEL_DIR / "model.joblib"
+        joblib.dump(pipe, model_path)
+        mlflow.log_artifact(str(model_path))
+        mlflow.sklearn.log_model(pipe, artifact_path="sklearn-model")
+
+    print(f"cv_accuracy={acc:.3f} cv_f1={f1:.3f} -> {model_path}")
+    return {"cv_accuracy": acc, "cv_f1_egyptian": f1, "model_path": str(model_path)}
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--dataset", default=None)
+    args = parser.parse_args()
+    train(args.dataset)
