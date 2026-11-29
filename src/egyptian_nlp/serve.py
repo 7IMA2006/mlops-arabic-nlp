@@ -2,13 +2,13 @@ from __future__ import annotations
 
 import os,secrets,time
 from fastapi import FastAPI,Depends,Header,HTTPException
-from pydantic import BaseModel,Field,field_validator
+from pydantic import BaseModel,Field,field_validator,ConfigDict
 from fastapi.responses import PlainTextResponse
 from .metrics import Metrics
 
 from . import predict
 
-app = FastAPI(title="mlops-arabic-nlp", version="0.1.0")
+app = FastAPI(title="mlops-arabic-nlp", version="0.2.0")
 metrics=Metrics()
 
 
@@ -24,6 +24,7 @@ async def observe_http(request,call_next):
 
 
 class PredictRequest(BaseModel):
+    model_config=ConfigDict(extra='forbid')
     text: str=Field(min_length=1,max_length=4000)
 
     @field_validator('text')
@@ -37,7 +38,7 @@ class PredictRequest(BaseModel):
 def authorize(x_api_key: str | None=Header(default=None)):
     expected=os.environ.get('ENLP_API_KEY','')
     if not expected:raise HTTPException(503,'Set ENLP_API_KEY before enabling predictions')
-    if not x_api_key or not secrets.compare_digest(x_api_key,expected):raise HTTPException(401,'Invalid API key')
+    if not x_api_key or not secrets.compare_digest(x_api_key.encode('utf-8'),expected.encode('utf-8')):raise HTTPException(401,'Invalid API key')
 
 
 @app.get("/health")

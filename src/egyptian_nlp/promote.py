@@ -7,6 +7,7 @@ from pathlib import Path
 import tempfile
 import joblib
 from . import config
+from .predict import validate_model
 
 
 def promote(candidate,model_dir=None):
@@ -16,15 +17,14 @@ def promote(candidate,model_dir=None):
     source=candidate/'model.joblib'
     # Read once; validation and publication refer to the exact same bytes.
     raw=source.read_bytes()
-    if manifest.get('schema')!=1 or hashlib.sha256(raw).hexdigest()!=manifest.get('sha256'):
+    if not isinstance(manifest,dict) or type(manifest.get('schema')) is not int or manifest['schema']!=1 or hashlib.sha256(raw).hexdigest()!=manifest.get('sha256'):
         raise ValueError('Candidate checksum/schema mismatch')
-    if sorted(manifest.get('labels',[]))!=['egyptian','msa']:
+    if manifest.get('labels') not in (['egyptian','msa'],['msa','egyptian']):
         raise ValueError('Candidate labels do not match serving contract')
     # joblib is executable serialization: only operator-trusted local files.
     import io
     model=joblib.load(io.BytesIO(raw))
-    if sorted(str(x) for x in model.classes_)!=['egyptian','msa'] or not callable(getattr(model,'predict_proba',None)):
-        raise ValueError('Candidate model does not match serving contract')
+    validate_model(model)
     destination.mkdir(parents=True,exist_ok=True)
     fd,tmp=tempfile.mkstemp(prefix='.model-',dir=destination)
     try:

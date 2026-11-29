@@ -21,6 +21,17 @@ class InvalidText(ValueError):
     pass
 
 
+def validate_model(model):
+    """Serving interface smoke, not semantic quality or safe deserialization."""
+    if [str(x) for x in model.classes_] not in (['egyptian','msa'],['msa','egyptian']) or not callable(getattr(model,'predict_proba',None)):
+        raise ValueError('Model interface/labels mismatch')
+    rows=model.predict_proba(['نص تجريبي صالح'])
+    if len(rows)!=1 or len(rows[0])!=2:raise ValueError('Model probability shape mismatch')
+    values=[float(x) for x in rows[0]]
+    if any(not math.isfinite(x) or not 0<=x<=1 for x in values) or not math.isclose(sum(values),1,abs_tol=1e-6):
+        raise ValueError('Model probability smoke failed')
+
+
 def load_model():
     global _MODEL, _MODEL_SHA256
     with _LOAD_LOCK:
@@ -30,8 +41,7 @@ def load_model():
                 # when an operator replaces the serving file later.
                 raw=(config.MODEL_DIR / 'model.joblib').read_bytes()
                 candidate=joblib.load(io.BytesIO(raw))
-                if sorted(str(x) for x in candidate.classes_)!=['egyptian','msa'] or not callable(getattr(candidate,'predict_proba',None)):
-                    raise ValueError('Model interface/labels mismatch')
+                validate_model(candidate)
             except Exception as exc:
                 raise ModelUnavailable('Model unavailable') from exc
             _MODEL_SHA256=hashlib.sha256(raw).hexdigest()

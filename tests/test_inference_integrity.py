@@ -43,3 +43,19 @@ def test_api_blank_and_unavailable_do_not_leak_internal_details(monkeypatch):
     monkeypatch.setattr(predict,'predict',broken)
     r=c.post('/predict',json={'text':'نص صالح'})
     assert r.status_code==503 and 'private' not in r.text
+
+
+def test_unusable_model_never_becomes_healthy(tmp_path,monkeypatch):
+    from tests.test_candidate_publication import InvalidProbabilityModel
+    joblib.dump(InvalidProbabilityModel(),tmp_path/'model.joblib')
+    monkeypatch.setattr(config,'MODEL_DIR',tmp_path)
+    monkeypatch.setattr(predict,'_MODEL',None)
+    assert TestClient(serve.app).get('/health').status_code==503
+
+
+def test_extra_input_fields_and_unicode_key_fail_closed(monkeypatch):
+    monkeypatch.setenv('ENLP_API_KEY','test-only')
+    c=TestClient(serve.app,headers={'X-API-Key':'test-only'})
+    assert c.post('/predict',json=dict(text='نص صالح',model='other')).status_code==422
+    monkeypatch.setenv('ENLP_API_KEY','non-ascii-\u00e9')
+    assert c.get('/metrics').status_code==401

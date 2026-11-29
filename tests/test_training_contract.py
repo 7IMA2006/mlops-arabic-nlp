@@ -32,3 +32,7 @@ def test_duplicate_text_cannot_inflate_cv(tmp_path):
     df=valid();df=pd.concat([df,df.iloc[[0]]],ignore_index=True)
     path=tmp_path/'dup.csv';df.to_csv(path,index=False)
     assert len(load_dataset(path))==4
+
+@pytest.mark.parametrize('c',[True,10**1000,1e7])
+def test_bool_and_extreme_c_rejected(c):
+    with pytest.raises(ValueError):build_pipeline(c=c)

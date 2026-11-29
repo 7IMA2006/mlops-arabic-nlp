@@ -20,7 +20,7 @@ from . import config, data
 
 def build_pipeline(max_features: int = 10000, c: float = 2.0) -> Pipeline:
     if type(max_features) is not int or max_features<10:raise ValueError('max_features must be integer >=10')
-    if not isinstance(c,(int,float)) or not math.isfinite(c) or c<=0:raise ValueError('c must be finite and positive')
+    if type(c) not in (int,float) or not 0<c<=1e6 or not math.isfinite(c):raise ValueError('c must be finite and positive')
     features = FeatureUnion(
         [
             ("word", TfidfVectorizer(analyzer="word", ngram_range=(1, 2), max_features=int(max_features*.4))),
